@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Hunt</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&amp;family=Manrope:wght@400;700&amp;display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<style>
+:root{--bg:#171226;--card:#221b36;--ink:#f6f1e7;--mute:#b4abc8;--gold:#d9b46c;--line:#40365c}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% -20%,#3a2b63,var(--bg) 60%) fixed var(--bg);color:var(--ink);font:15px/1.6 Manrope,system-ui,sans-serif;padding:28px 18px}
+h1,h2,#question{font-family:Fraunces,Georgia,serif;font-weight:500;line-height:1.25}
+h1{font-size:2.3rem;margin:0 0 20px}
+main{max-width:1040px;margin:auto;display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start}
+#editor{flex:1 1 440px;min-width:0}
+#player{flex:1 1 300px;max-width:400px;margin:auto;background:var(--card);border:1px solid var(--gold);outline:1px solid var(--line);outline-offset:7px;border-radius:200px 200px 16px 16px;padding:56px 28px 28px;text-align:center;box-shadow:0 30px 70px #0008;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:relative}
+#clock{color:var(--gold);font-size:1.6rem;font-variant-numeric:tabular-nums}
+#question{font-size:1.45rem;margin:28px 0;min-height:110px}
+#mark{color:var(--mute);font-size:12px}
+input,textarea,button{font:inherit;border-radius:6px;border:1px solid var(--line);padding:11px 14px}
+input,textarea{width:100%;background:#120e1f;color:var(--ink);margin-top:4px}
+button{background:var(--gold);border-color:var(--gold);color:#1d1508;font-weight:700;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border-color:var(--line)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+label{display:block;color:var(--mute);margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+#player .row{justify-content:center}
+#sheet{max-width:1040px;margin:40px auto;display:flex;flex-wrap:wrap;gap:20px}
+.qr{background:#fff;color:#171226;padding:14px;border-radius:8px;text-align:center;}
+#reader{margin:12px 0;border-radius:10px;overflow:hidden}
+[hidden]{display:none!important}
+@media print{body{background:#fff}main{display:none}.qr{break-inside:avoid;border:1px solid #000}}
+</style>
+</head>
+<body>
+<main>
+<section id="editor">
+  <h1>Compose your hunt</h1>
+  <p>Write riddles that lead to real places. The code hidden at each place unlocks the next riddle.</p>
+  <label>Time limit in minutes<input id="mins" type="number" min="1"></label>
+  <div id="stages"></div>
+  <div class="row"><button class="alt" id="add">Add riddle</button><button class="alt" id="shuffle">Shuffle riddles</button><button class="alt" id="reset">Reset to samples</button></div>
+  <div class="row"><button id="download">Download player page</button><button class="alt" id="print">Print QR codes</button><button class="alt" id="simulate">Test next scan</button></div>
+</section>
+<section id="player">
+  <div id="clock"></div>
+  <p id="question"></p>
+  <p id="message" role="status"></p>
+  <label id="teamBox">Team name<input id="team" maxlength="24"></label>
+  <div class="row"><button id="scan">Scan QR code</button><button class="alt" id="stop" hidden="">Close camera</button></div>
+  <div id="reader"></div>
+  <div id="mark"></div>
+</section>
+</main>
+<div id="sheet"></div>
+<script>
+const SAVED = {"id":"HUNT-102414e762c757edb05d6b93","mins":60,"locks":[[[111,132,99,217,213,13,12,6,39,128,27,51],[76,100,112,118,223,184,69,103,85,229,213,221,191,210,223,145,248,53,228,162,3,172,231,82,145,253,186,199,173,177,47,128,155,14,106,9,61,240,24,70,83,148,97,221,27,182,90,71,186,19,251,149,176,225,166,6,245,230,2,232,200,47,97,117,114,131,125,118,96,138,66,11,17,196,208,186,196]],[[183,34,144,201,29,88,245,252,147,182,147,215],[89,125,146,252,16,94,43,128,21,190,187,57,45,237,125,136,103,162,220,247,230,179,44,200,52,9,124,151,31,143,128,116,84,17,52,85,88,16,49,238,183,200,152,243,160,129,63,70,106,253,229,220,235,143,95,121,171,139,76,145,240,120,202]],[[59,172,184,123,171,195,150,185,211,21,56,131],[85,117,205,160,213,170,111,114,130,52,230,199,215,129,32,200,96,7,94,212,171,89,102,157,247,238,237,165,173,211,118,82,203,103,47,36,169,81,92,159,218,229,231,225,118,11,28,8,55,100,101,225,254,184,229,95,245,130,16,211,201,132,72,163,49,51,64,188,252,122,201,129,99,219]],[[183,115,189,255,232,213,58,197,19,233,254,88],[96,220,26,117,10,168,157,123,119,225,209,34,0,204,68,176,201,70,113,136,109,242,134,159,93,52,52,75,12,70,33,121,149,17,130,136,198,70,130,65,114,138,200,92,103,28,60,247,60,138,213,222]]]};
+const SOURCE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+const $ = id => document.getElementById(id);
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const write = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const FIXED = [];
+const samples = () => ({mins:60, start:'', puzzles:[
+  'Where stories sleep in rows, find the one that waits for you.',
+  'I stay cold all day and hum all night. Seek me.',
+  'I greet every guest but never say a word. Look beneath me.'].map(q => ({q}))});
+
+/* Each riddle is encrypted with the code that unlocks it, so page source does not show it. */
+const bytes = s => new TextEncoder().encode(s);
+const keyFor = async code => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', bytes(code)), 'AES-GCM', false, ['encrypt','decrypt']);
+async function lock(text, code) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({name:'AES-GCM', iv}, await keyFor(code), bytes(text));
+  return [Array.from(iv), Array.from(new Uint8Array(data))];
+}
+async function unlock([iv,data], code) {
+  try { return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:new Uint8Array(iv)}, await keyFor(code), new Uint8Array(data))); }
+  catch { return null; }
+}
+async function build(c) {
+  const texts = [...c.puzzles.map(p => p.q), 'You found them all. Congratulations!'];
+  const codes = [c.start, ...c.puzzles.map(p => p.code)];
+  return {id:c.start, mins:c.mins, locks: await Promise.all(texts.map((t,i) => lock(t, codes[i])))};
+}
+
+let cfg = SAVED ? null : read('hunt2-config') || samples();
+let game = SAVED, run = SAVED ? read('hunt2-' + SAVED.id) : null;
+let scanner = null, text = '', busy = false;
+const save = () => SAVED && write('hunt2-' + game.id, run);
+const finished = () => run && run.i >= game.locks.length - 1;
+const left = () => !run ? game.mins*60 : Math.max(0, Math.ceil((run.end - (run.done || Date.now()))/1000));
+
+function paint(msg) {
+  const over = run && !finished() && !left();
+  $('question').textContent = over ? 'Time is up.' : run ? text : 'Scan the entrance code to begin.';
+  if (msg !== undefined) $('message').textContent = msg;
+  $('teamBox').hidden = !!run;
+  $('scan').hidden = !!(over || finished() || scanner);
+  $('mark').textContent = run ? `Team ${run.team}. Riddle ${Math.min(run.i+1, game.locks.length-1)} of ${game.locks.length-1}. Penalties: ${run.leaves}` : 'Leaving this page during the hunt costs 1 minute.';
+  $('clock').textContent = Math.floor(left()/60) + ':' + String(left()%60).padStart(2,'0');
+}
+async function scanned(code) {
+  if (busy) return;
+  busy = true;
+  const next = run ? run.i + 1 : 0;
+  const found = game.locks[next] && (!run || left()) ? await unlock(game.locks[next], code) : null;
+  if (found === null) paint('That code does not open the next riddle.');
+  else {
+    if (!run) run = {i:0, end:Date.now() + game.mins*60000, leaves:0, team:$('team').value.trim() || 'unnamed'};
+    else run.i = next;
+    run.code = code; text = found;
+    if (finished()) run.done = Date.now();
+    save(); paint('Code accepted.');
+  }
+  busy = false;
+}
+async function stopScan() {
+  const s = scanner; scanner = null; $('stop').hidden = true;
+  if (s) try { await s.stop(); s.clear(); } catch {}
+  paint();
+}
+$('scan').onclick = async () => {
+  if (scanner) return;
+  if (!run && !$('team').value.trim()) return paint('Enter your team name first.');
+  try {
+    scanner = new Html5Qrcode('reader'); $('stop').hidden = false; paint('');
+    await scanner.start({facingMode:'environment'}, {fps:10, qrbox:180}, c => { if (scanner) { stopScan(); scanned(c); } });
+  } catch { scanner = null; $('stop').hidden = true; paint('Camera unavailable. Open this page over https and allow camera access.'); }
+};
+$('stop').onclick = stopScan;
+
+/* Deterrents: hide the riddle and add a penalty when the player leaves; block copying. */
+document.addEventListener('visibilitychange', () => {
+  if (!run || finished() || !left()) return;
+  if (document.hidden) { run.leaves++; run.end -= 60000; save(); stopScan(); $('question').textContent = ''; }
+  else paint('You left the page, so 1 minute was removed.');
+});
+['copy','contextmenu','selectstart','dragstart'].forEach(e => $('player').addEventListener(e, ev => { if (ev.target.tagName !== 'INPUT') ev.preventDefault(); }));
+setInterval(() => { if (run && !finished() && !document.hidden) paint(); }, 500);
+
+function codes() {
+  cfg.start = FIXED[0][0];
+  cfg.puzzles.forEach((p,i) => p.code = FIXED[i+1][0]);
+  $('sheet').replaceChildren(...FIXED.slice(0, cfg.puzzles.length+1).map(([,src],i) => {
+    const box = document.createElement('div'), img = new Image();
+    box.className = 'qr'; img.src = src; img.width = 180;
+    box.append(img, document.createElement('br'), i ? `Hide at the answer to riddle ${i}` : 'Entrance');
+    return box;
+  }));
+}
+async function changed() {
+  codes(); write('hunt2-config', cfg); run = null; text = ''; await stopScan();
+  codes();
+  try { game = await build(cfg); paint(''); }
+  catch { $('question').textContent = 'Open this page over https to play.'; }
+}
+function render() {
+  $('mins').value = cfg.mins;
+  $('stages').replaceChildren(...cfg.puzzles.map((p,i) => {
+    const l = document.createElement('label'), t = document.createElement('textarea'), del = document.createElement('button');
+    t.value = p.q; t.rows = 2; t.onchange = () => { p.q = t.value.trim(); changed(); };
+    del.className = 'alt'; del.textContent = 'Delete';
+    del.onclick = e => { e.preventDefault(); if (cfg.puzzles.length > 1) { cfg.puzzles.splice(i,1); render(); changed(); } };
+    l.append(`Riddle ${i+1}`, t, del);
+    return l;
+  }));
+}
+
+(async () => {
+  if (SAVED) {
+    $('editor').remove(); $('sheet').remove();
+    if (run) { text = await unlock(game.locks[run.i], run.code); if (text === null) run = null; }
+    paint('');
+    return;
+  }
+  $('mins').onchange = e => { cfg.mins = Math.max(1, parseInt(e.target.value) || 60); e.target.value = cfg.mins; changed(); };
+  $('add').onclick = () => { if (cfg.puzzles.length >= 10) return paint('The limit is 10 riddles.'); cfg.puzzles.push({q:'Write your riddle'}); render(); changed(); };
+  $('shuffle').onclick = () => { cfg.puzzles.sort(() => Math.random()-.5); render(); changed(); };
+  $('reset').onclick = () => { if (confirm('Replace your riddles and codes with the samples?')) { cfg = samples(); render(); changed(); } };
+  $('print').onclick = () => { $('sheet').scrollIntoView({behavior:'smooth'}); print(); };
+  $('simulate').onclick = () => { if (!$('team').value) $('team').value = 'Test'; scanned(run ? cfg.puzzles[run.i]?.code : cfg.start); };
+  $('download').onclick = async () => {
+    const json = JSON.stringify(await build(cfg));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([SOURCE.replace(/\/\*CODES\*\/[\s\S]*?\/\*ENDCODES\*\//, () => 'const FIXED = [];').replace(/\/\*HUNT\*\/null\/\*END\*\//, () => json)], {type:'text/html'}));
+    a.download = 'index.html'; a.click();
+  };
+  render(); await changed();
+})();
+</script></body></html>
